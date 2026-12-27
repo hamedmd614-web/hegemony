@@ -1119,8 +1119,8 @@ workflows' `branches:` filters use would not match `3.x` here. `*.x` matches
 ## Scanning the images a deployment runs
 
 Hegemony's own images are scanned before each release (docker-publish), and
-every week `ci-heavy.yml` scans fresh builds of `main` and `next` and audits the
-Python packages of both. A flaw that becomes known after a release shows up in
+every week `ci-heavy.yml` scans a fresh build of `main` and audits its Python
+packages, and starts the same run on `next`. A flaw that becomes known after a release shows up in
 neither, if `main` no longer has it. So `stack-scan.yml` scans what a deployment
 runs, every day: our images at the newest stable release, and the images beside
 them, such as Postgres, Temporal, Caddy, OpenBao and Keycloak:
@@ -1207,8 +1207,9 @@ repository, so leaving the variable unset costs nothing.
 | Workflow | Runner |
 | --- | --- |
 | `ci.yml` (all jobs but `flow-e2e` and `winrm-roundtrip`) | `CI_RUNNER` |
-| `ci-heavy.yml` (all jobs but `flow-e2e`, docs-screenshots included) | `CI_RUNNER` |
+| `ci-heavy.yml` (all jobs but `flow-e2e` and `next-branch`, docs-screenshots included) | `CI_RUNNER` |
 | `ci.yml` and `ci-heavy.yml`, `flow-e2e` job | GitHub-hosted, always |
+| `ci-heavy.yml`, `next-branch` job | GitHub-hosted, always: it only waits for another run |
 | `ci.yml`, `winrm-roundtrip` job | GitHub-hosted `windows-2025`, always: the target is the runner's own WinRM listener |
 | `semgrep.yml` | `CI_RUNNER` |
 | `ruleset-drift.yml` | `CI_RUNNER` |
