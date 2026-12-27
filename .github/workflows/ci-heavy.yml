@@ -29,9 +29,12 @@ jobs:
   # is built, gets the same weekly checks from a run of its own, so its code
   # never runs with main's build cache. This job waits for that run and takes
   # its result: nobody is told when a run a workflow started fails.
+  # It starts after main's image scan: the self-hosted runners share one Docker
+  # daemon, and both runs build the same tags (hegemony-api:test, ...).
   next-branch:
     name: Weekly run on next
-    if: github.event_name == 'schedule'
+    needs: docker-scan
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
