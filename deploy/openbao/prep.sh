@@ -91,8 +91,14 @@ ensure_mode() {
     fi
 }
 
+# Write one file's content into another that exists. Not cp: Alpine's cp deletes an
+# existing target first, and a file bind-mounted on its own cannot be deleted.
+overwrite() {
+    cat "$1" > "$2"
+}
+
 # Rename a staged file over its final path. A file bind-mounted on its own cannot be
-# renamed over (EBUSY), so fall back to copying it in place, which keeps the target's
+# renamed over (EBUSY), so fall back to writing it in place, which keeps the target's
 # inode, owner and mode: not atomic, but OpenBao ignores a pair that does not load and
 # retries on its next poll. Returns non-zero, rather than exiting, so the caller can
 # undo the half of a pair it already published.
@@ -100,7 +106,7 @@ publish() {
     if mv -f "$1" "$2" 2>/dev/null; then
         return 0
     fi
-    cp "$1" "$2" || return 1
+    overwrite "$1" "$2" || return 1
     rm -f "$1"
 }
 
@@ -166,7 +172,9 @@ pair_mismatch() {
 }
 
 # Move a CA key left in the TLS volume by an older release into its own volume. Copy,
-# then delete, so a failure in between leaves a key behind rather than none. A key
+# then delete, so a failure in between leaves a key behind rather than none. The copy
+# gets its real name only once it is complete: half a key there (a full disk) would be
+# taken for the key in use by every later run, and no renewal would work again. A key
 # already in the CA volume wins; the old one is then left alone (it may be a different
 # key the operator mounted there) and reported.
 if [ -s "$LEGACY_CA_KEY_FILE" ]; then
@@ -176,9 +184,13 @@ if [ -s "$LEGACY_CA_KEY_FILE" ]; then
     else
         log "moving the CA key out of the TLS volume into ${CA_DIR}"
         mkdir -p "$CA_DIR"
-        cp "$LEGACY_CA_KEY_FILE" "$CA_KEY_FILE"
-        ensure_mode 400 "$CA_KEY_FILE"
-        ensure_owner 0:0 "$CA_KEY_FILE"
+        staged_ca_key=$(mktemp "${CA_DIR}/.ca.key.XXXXXX")
+        trap 'rm -f "$staged_ca_key"' EXIT
+        cp "$LEGACY_CA_KEY_FILE" "$staged_ca_key"
+        ensure_mode 400 "$staged_ca_key"
+        ensure_owner 0:0 "$staged_ca_key"
+        mv -f "$staged_ca_key" "$CA_KEY_FILE"
+        trap - EXIT
         if ! rm -f "$LEGACY_CA_KEY_FILE" 2>/dev/null; then
             warn "could not remove ${LEGACY_CA_KEY_FILE} (read-only mount?); remove it" \
                 "from the TLS volume, where openbao-init can read it"
@@ -327,10 +339,10 @@ if [ "$needs_cert" -eq 1 ]; then
     if ! publish "$new_key" "$SERVER_KEY_FILE" || ! publish "$new_cert" "$SERVER_CERT_FILE"; then
         restored=1
         if [ -n "$old_key" ] && ! cmp -s "$old_key" "$SERVER_KEY_FILE"; then
-            cp "$old_key" "$SERVER_KEY_FILE" || restored=0
+            overwrite "$old_key" "$SERVER_KEY_FILE" || restored=0
         fi
         if [ -n "$old_cert" ] && ! cmp -s "$old_cert" "$SERVER_CERT_FILE"; then
-            cp "$old_cert" "$SERVER_CERT_FILE" || restored=0
+            overwrite "$old_cert" "$SERVER_CERT_FILE" || restored=0
         fi
         if [ "$restored" -eq 1 ] && [ -n "$old_key" ] && [ -n "$old_cert" ]; then
             echo "${LOG_NAME}: ERROR: could not write the new server key and certificate;" \
