@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2026 Rexonix s.r.o.
+# SPDX-FileContributor: Jakub Trávník <jakub.travnik@gmail.com>
+#
+# SPDX-License-Identifier: AGPL-3.0-or-later
+
+# Dependabot opens security updates here, nothing else: they are switched on in the
+# repository settings, and open-pull-requests-limit: 0 turns the routine version
+# updates off (that limit does not apply to security updates). Renovate updates
+# images, workflow actions and plugin pins (.github/renovate.json).
+#
+# This file sets the commit type. build(deps) releases nothing, so a security fix in
+# a package that ships must be fix(deps); see docs/development/release-process.md.
+# The cooldown applies to version updates only; zizmor asks for it.
+# Do not set target-branch: Dependabot then ignores this file for security updates.
+version: 2
+updates:
+  # No prefix-development: Dependabot takes a package that the api or worker extra
+  # and the dev group both name (fastapi, httpx and more) for a development one,
+  # although the images install it, so its fix would release nothing.
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: fix
+      include: scope
+
+  - package-ecosystem: npm
+    directory: /apps/ui
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: fix
+      prefix-development: build
+      include: scope
+
+  # semantic-release and its plugins: they run in CI and never ship.
+  - package-ecosystem: npm
+    directory: /.github/release-tools
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope

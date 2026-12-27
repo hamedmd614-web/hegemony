@@ -16,7 +16,7 @@
     "pinDigests": true
   },
   "github-actions": {
-    "description": "Every `uses:` in the workflows and in .github/actions is pinned to a commit SHA with a version comment. zizmor checks the SHA pins in .github/workflows and .github/actions; the version comment is a convention, and Renovate needs it to propose an update for a pin. Renovate bumps the SHA and the comment together; without it the pins rot silently. Dependabot opens no action updates here (there is no .github/dependabot.yml), so the two bots do not overlap.",
+    "description": "Every `uses:` in the workflows and in .github/actions is pinned to a commit SHA with a version comment. zizmor checks the SHA pins in .github/workflows and .github/actions; the version comment is a convention, and Renovate needs it to propose an update for a pin. Renovate bumps the SHA and the comment together; without it the pins rot silently. Dependabot opens no action updates here (.github/dependabot.yml covers only Python and npm security updates), so the two bots do not overlap.",
     "pinDigests": true
   },
   "docker-compose": {
