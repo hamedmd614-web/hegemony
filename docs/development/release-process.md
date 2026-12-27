@@ -1116,14 +1116,21 @@ workflows' `branches:` filters use would not match `3.x` here. `*.x` matches
   recorded in the file, so that semantic-release can push the maintenance
   release commit and tag with the App's token
 
-## Third-party images
+## Scanning the images a deployment runs
 
-Hegemony's own images are scanned before each release (docker-publish) and
-every week (ci-heavy). The images a deployment runs beside them, such as
-Postgres, Temporal, Caddy, OpenBao and Keycloak, are scanned by
-`stack-scan.yml`:
+Hegemony's own images are scanned before each release (docker-publish), and
+every week `ci-heavy.yml` scans fresh builds of `main` and `next` and audits the
+Python packages of both. A flaw that becomes known after a release shows up in
+neither, if `main` no longer has it. So `stack-scan.yml` scans what a deployment
+runs, every day: our images at the newest stable release, and the images beside
+them, such as Postgres, Temporal, Caddy, OpenBao and Keycloak:
 
-- **What it scans.** `scripts/stack_scan_targets.py` lists every compose
+- **Our own images.** The five published images at the release GitHub marks
+  Latest. An alert in a `stack-ghcr-io-hegemony-sh-hegemony-<image>` category
+  means people run an image with a fixable flaw: release a patch, which closes
+  the alert on the next scan. LTS lines are not covered yet; add them when the
+  first one is named.
+- **Third-party images.** `scripts/stack_scan_targets.py` lists every compose
   `image:` that is not ours, read by the same parser as the licence gate and
   the bills of materials, so a new service is scanned without a workflow
   change. A `${VAR:-default}` or `${VAR-default}` tag is scanned at its

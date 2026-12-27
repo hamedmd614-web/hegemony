@@ -3,7 +3,7 @@
 #
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""The third-party images a deployment runs, for the daily stack scan.
+"""The images a deployment runs, for the daily stack scan.
 
 ``.github/workflows/stack-scan.yml`` scans each image this prints, once a day,
 and uploads the fixable findings to code scanning, so a finding opens an alert
@@ -14,8 +14,8 @@ The list comes from :func:`scripts.image_inventory.collect_references`, the
 parser the licence gate and the SBOM already share, so the scan sees exactly the
 images they do. It keeps the compose ``image:`` references and leaves out:
 
-* Hegemony's own images. The publish workflow scans each one before release and
-  ci-heavy rescans them weekly.
+* Hegemony's own images. A checkout does not say which version is published, so
+  they are listed only when ``--release`` names one (below).
 * The stepped Temporal upgrade images (``docker-compose.temporal-upgrade.yml``).
   They are pinned by digest on purpose and run once, during an upgrade; a daily
   scan of fixed bytes would report the same findings forever.
@@ -31,13 +31,21 @@ the alert history of the image rather than starting a new one. The repository is
 the image without its tag: the workflow resolves the tag to a digest and scans
 ``<repository>@<digest>``, so the bytes it reports on are the bytes it names.
 
+With ``--release X.Y.Z`` it prints Hegemony's own images at that published
+version instead, in the same form. The workflow passes the newest stable release,
+so a flaw found after a release opens an alert although ``main`` may already be
+free of it, and the next release closes it.
+
     python scripts/stack_scan_targets.py
+    python scripts/stack_scan_targets.py --release 1.1.0
 """
 
 from __future__ import annotations
 
+import argparse
 import re
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 if __package__ in (None, ""):
@@ -100,10 +108,40 @@ def targets(repo_root: Path) -> list[tuple[str, str]]:
     return sorted((slug, image) for image, slug in found.items())
 
 
-def main() -> int:
+_STABLE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
+
+
+def release_targets(repo_root: Path, version: str) -> list[tuple[str, str]]:
+    """``(category, image)`` for each of Hegemony's own images the compose files
+    run, at the published ``version``, sorted."""
+    images = set()
+    for reference in collect_references(repo_root):
+        raw = bare(reference.raw)
+        if reference.role == "service" and raw.startswith(OWN_PREFIX):
+            name = re.split(r"[:@]", raw.removeprefix(OWN_PREFIX), maxsplit=1)[0]
+            images.add(f"{OWN_PREFIX}{name}:{version}")
+    return sorted((category(image), image) for image in images)
+
+
+def stable_version(value: str) -> str:
+    """``value`` when it is a plain ``X.Y.Z``; argparse reports anything else."""
+    if not _STABLE.fullmatch(value):
+        raise argparse.ArgumentTypeError(f"not a stable version (X.Y.Z): {value!r}")
+    return value
+
+
+def main(argv: Sequence[str] = ()) -> int:
     """Print the scan targets; exit 1 when two images would share a category."""
+    parser = argparse.ArgumentParser(description="List the images the stack scan covers.")
+    parser.add_argument(
+        "--release",
+        type=stable_version,
+        metavar="X.Y.Z",
+        help="list Hegemony's own images at this published version instead",
+    )
+    args = parser.parse_args(argv)
     repo_root = Path(__file__).resolve().parents[1]
-    rows = targets(repo_root)
+    rows = release_targets(repo_root, args.release) if args.release else targets(repo_root)
     slugs = [slug for slug, _ in rows]
     duplicates = sorted({slug for slug in slugs if slugs.count(slug) > 1})
     if duplicates:
@@ -119,4 +157,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))

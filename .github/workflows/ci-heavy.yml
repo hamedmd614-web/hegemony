@@ -26,13 +26,22 @@ env:
 
 jobs:
   security:
-    name: Security Scanning
+    name: Security Scanning${{ matrix.branch && format(' ({0})', matrix.branch) || '' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
+
+    # The weekly run covers next too, where the next version is built: a flaw
+    # there is found before a release candidate carries it. '' is the ref that
+    # started the run.
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: ${{ fromJSON(github.event_name == 'schedule' && '["main", "next"]' || '[""]') }}
 
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: ${{ matrix.branch }}
           persist-credentials: false
 
       - name: Set up Python
@@ -712,10 +721,18 @@ jobs:
   # Full Docker image build + vulnerability scan — only on weekly schedule
   # and manual dispatch since docker-publish already covers tag pushes.
   docker-scan:
-    name: Docker Image Vulnerability Scan
+    name: Docker Image Vulnerability Scan${{ matrix.branch && format(' ({0})', matrix.branch) || '' }}
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+
+    # The weekly run covers next too, where the next version is built: a flaw
+    # there is found before a release candidate carries it. '' is the ref that
+    # started the run.
+    strategy:
+      fail-fast: false
+      matrix:
+        branch: ${{ fromJSON(github.event_name == 'schedule' && '["main", "next"]' || '[""]') }}
 
     steps:
       # Five images loaded into the local Docker store, the build cache and the
@@ -730,6 +747,7 @@ jobs:
 
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: ${{ matrix.branch }}
           persist-credentials: false
 
       - name: Set up Docker Buildx
@@ -750,7 +768,7 @@ jobs:
           # cache. The names match docker-publish's, which builds the same
           # Dockerfiles; the dev UI image is the only one it does not publish.
           cache-from: type=gha,scope=api
-          cache-to: type=gha,scope=api,mode=max
+          cache-to: ${{ matrix.branch != 'next' && 'type=gha,scope=api,mode=max' || '' }}
           tags: hegemony-api:test
 
       # Each scan is gated on its own build rather than on the job's running
@@ -837,7 +855,7 @@ jobs:
           push: false
           load: true
           cache-from: type=gha,scope=worker
-          cache-to: type=gha,scope=worker,mode=max
+          cache-to: ${{ matrix.branch != 'next' && 'type=gha,scope=worker,mode=max' || '' }}
           tags: hegemony-worker:test
 
       - name: Scan Worker image (trivy)
@@ -879,7 +897,7 @@ jobs:
           push: false
           load: true
           cache-from: type=gha,scope=scheduler
-          cache-to: type=gha,scope=scheduler,mode=max
+          cache-to: ${{ matrix.branch != 'next' && 'type=gha,scope=scheduler,mode=max' || '' }}
           tags: hegemony-scheduler:test
 
       - name: Scan Scheduler image (trivy)
@@ -929,7 +947,7 @@ jobs:
           push: false
           load: true
           cache-from: type=gha,scope=ui-dev
-          cache-to: type=gha,scope=ui-dev,mode=max
+          cache-to: ${{ matrix.branch != 'next' && 'type=gha,scope=ui-dev,mode=max' || '' }}
           tags: hegemony-ui:test
 
       - name: Build UI Prod image
@@ -942,7 +960,7 @@ jobs:
           push: false
           load: true
           cache-from: type=gha,scope=ui
-          cache-to: type=gha,scope=ui,mode=max
+          cache-to: ${{ matrix.branch != 'next' && 'type=gha,scope=ui,mode=max' || '' }}
           # This build's context is apps/ui, but the written GPL source offer
           # lives at the repository root, so Dockerfile.ui.prod reaches it with
           # `COPY --from=notices`. docker-publish.yml passes the same context;
