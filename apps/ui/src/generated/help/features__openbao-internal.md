@@ -287,6 +287,12 @@ requests. A stack set up before this moves its key on the next run of
 `openbao-prep` or `openbao-certs`, which logs `moving the CA key out of the TLS
 volume`.
 
+In 1.1.0, a disk that filled up during that move could leave half a key in
+`openbao-ca`. Every later renewal then fails, and prep warns that a CA key `is
+still in the TLS volume`. That one is the whole key: delete `ca.key` from
+`openbao-ca` only, free some disk space, and run `openbao-prep` again to repeat
+the move.
+
 ## Recovery keys and the seal key
 
 Two different things, often confused:
@@ -553,7 +559,8 @@ cannot correct a mode or owner, it stops with the required value and path; fix
 the host file before retrying. The CA private key can remain offline when the
 server certificate is current. Without `ca.key`, automatic renewal is off: the
 certificate is yours to renew, and `openbao-certs` only warns when it nears
-expiry. With `ca.key`, renewal needs writable TLS outputs.
+expiry. With `ca.key`, renewal needs writable TLS outputs. They may be
+bind-mounted one file at a time: prep then writes them in place.
 
 Mount the same supplied seal/server material into `openbao`, and the supplied CA
 certificate into the API, worker and bootstrap consumers as well as

@@ -76,6 +76,24 @@ def _assert_matching_pair_signed_by_the_ca(env: dict[str, str]) -> None:
     assert cert_pub == key_pub
 
 
+def _fail_writes_of(commands: Path, new: str) -> None:
+    """Make the in-place write of the new file `new` fail, as a full disk does.
+
+    prep.sh writes with `cat staged > target`, so the target is already empty by the
+    time cat fails. Putting the old copy back still works.
+    """
+    real_cat = shutil.which("cat")
+    assert real_cat is not None
+    cat = commands / "cat"
+    cat.write_text(
+        "#!/bin/sh\n"
+        f'case "$1" in *.old.*) ;; */.{new}.*) '
+        'echo "cat: write error: No space left on device" >&2; exit 1 ;; esac\n'
+        f'exec "{real_cat}" "$@"\n'
+    )
+    cat.chmod(0o755)
+
+
 def test_a_renewal_keeps_the_ca_and_issues_a_matching_pair(env: dict[str, str]) -> None:
     first = _run(env)
     assert first.returncode == 0, first.stderr
@@ -197,6 +215,18 @@ def test_a_file_that_cannot_be_renamed_over_is_rewritten(
     mv = tmp_path / "bin" / "mv"
     mv.write_text('#!/bin/sh\necho "mv: Device or resource busy" >&2\nexit 1\n')
     mv.chmod(0o755)
+    # Alpine's cp deletes an existing target first, which such a mount refuses too.
+    real_cp = shutil.which("cp")
+    assert real_cp is not None
+    cp = tmp_path / "bin" / "cp"
+    cp.write_text(
+        "#!/bin/sh\n"
+        "for last; do :; done\n"
+        'case "$last" in */server.key|*/server.crt) '
+        "echo \"cp: can't create '$last': File exists\" >&2; exit 1 ;; esac\n"
+        f'exec "{real_cp}" "$@"\n'
+    )
+    cp.chmod(0o755)
     # Rewriting in place needs write access to the files, as root has in the container.
     for name in ("server.key", "server.crt"):
         _tls(env, name).chmod(0o600)
@@ -262,6 +292,43 @@ def test_a_ca_key_in_the_tls_volume_is_moved_out_and_still_used(env: dict[str, s
     _assert_matching_pair_signed_by_the_ca(env)
 
 
+def test_a_ca_key_copied_only_in_part_is_not_taken_for_the_key(
+    env: dict[str, str], tmp_path: Path
+) -> None:
+    """A full disk while the CA key moves must leave a run that can be repeated.
+
+    Half a key under the real name counted as the key in use, so every later renewal
+    failed although the whole key was still in the TLS volume.
+    """
+    assert _run(env).returncode == 0
+    legacy = _tls(env, "ca.key")
+    legacy.write_bytes(_ca_key(env).read_bytes())
+    key_bytes = legacy.read_bytes()
+    _ca_key(env).unlink()
+    cp = tmp_path / "bin" / "cp"
+    cp.write_text(
+        "#!/bin/sh\n"
+        "for last; do :; done\n"
+        'head -c 100 "$1" > "$last"; echo "cp: No space left on device" >&2; exit 1\n'
+    )
+    cp.chmod(0o755)
+
+    failed = _run(env, OPENBAO_PREP_SCOPE="tls")
+
+    assert failed.returncode != 0
+    assert legacy.read_bytes() == key_bytes
+    assert not _ca_key(env).exists()
+    assert not [p for p in Path(env["CA_DIR"]).iterdir() if p.name.startswith(".ca.key")]
+
+    cp.unlink()
+    result = _run(env, OPENBAO_PREP_SCOPE="tls", OPENBAO_TLS_RENEW_WITHIN_SECONDS=ALWAYS_DUE)
+
+    assert result.returncode == 0, result.stderr
+    assert _ca_key(env).read_bytes() == key_bytes
+    assert not legacy.exists()
+    _assert_matching_pair_signed_by_the_ca(env)
+
+
 def test_a_second_ca_key_left_in_the_tls_volume_is_reported_not_used(
     env: dict[str, str],
 ) -> None:
@@ -293,16 +360,8 @@ def test_a_certificate_that_cannot_be_written_leaves_the_old_pair(
     mv = commands / "mv"
     mv.write_text('#!/bin/sh\necho "mv: Device or resource busy" >&2\nexit 1\n')
     mv.chmod(0o755)
-    real_cp = shutil.which("cp")
-    assert real_cp is not None
-    cp = commands / "cp"
-    cp.write_text(
-        "#!/bin/sh\n"
-        "for last; do :; done\n"
-        'case "$last" in */server.crt) echo "cp: Read-only file system" >&2; exit 1 ;; esac\n'
-        f'exec "{real_cp}" "$@"\n'
-    )
-    cp.chmod(0o755)
+    # Only the new certificate, not the copy of the old one that is put back.
+    _fail_writes_of(commands, new="server.crt")
     for name in ("server.key", "server.crt"):
         _tls(env, name).chmod(0o600)
 
@@ -319,7 +378,7 @@ def test_a_certificate_that_cannot_be_written_leaves_the_old_pair(
 def test_a_write_that_fails_halfway_leaves_the_old_pair(
     env: dict[str, str], tmp_path: Path, target: str
 ) -> None:
-    """The in-place copy can empty a file and then fail (a full disk).
+    """The in-place write can empty a file and then fail (a full disk).
 
     Whichever of the two it happens to, both must end up as they were.
     """
@@ -329,18 +388,7 @@ def test_a_write_that_fails_halfway_leaves_the_old_pair(
     mv = commands / "mv"
     mv.write_text('#!/bin/sh\necho "mv: Device or resource busy" >&2\nexit 1\n')
     mv.chmod(0o755)
-    real_cp = shutil.which("cp")
-    assert real_cp is not None
-    cp = commands / "cp"
-    # Publishing a staged file (not a backup) onto the target truncates it, then fails.
-    cp.write_text(
-        "#!/bin/sh\n"
-        "for last; do :; done\n"
-        f'case "$1:$last" in *.old.*) ;; */.server.*:*/{target}) '
-        ': > "$last"; echo "cp: No space left on device" >&2; exit 1 ;; esac\n'
-        f'exec "{real_cp}" "$@"\n'
-    )
-    cp.chmod(0o755)
+    _fail_writes_of(commands, new=target)
     for name in ("server.key", "server.crt"):
         _tls(env, name).chmod(0o600)
 
@@ -360,17 +408,9 @@ def test_a_failed_rollback_keeps_the_copies(env: dict[str, str], tmp_path: Path)
     commands = tmp_path / "bin"
     (commands / "mv").write_text("#!/bin/sh\nexit 1\n")
     (commands / "mv").chmod(0o755)
-    real_cp = shutil.which("cp")
-    assert real_cp is not None
-    cp = commands / "cp"
     # Making the backups works; every write onto the real paths empties it, then fails.
-    cp.write_text(
-        "#!/bin/sh\n"
-        "for last; do :; done\n"
-        'case "$last" in */server.key|*/server.crt) : > "$last"; exit 1 ;; esac\n'
-        f'exec "{real_cp}" "$@"\n'
-    )
-    cp.chmod(0o755)
+    (commands / "cat").write_text("#!/bin/sh\nexit 1\n")
+    (commands / "cat").chmod(0o755)
     # Writable, so the failing copy can empty them even when the test does not run as root.
     for name in ("server.key", "server.crt"):
         _tls(env, name).chmod(0o600)
