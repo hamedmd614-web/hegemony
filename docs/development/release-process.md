@@ -765,12 +765,17 @@ else causes a release. So an update that fixes a vulnerability in what ships
 fix(deps): pin step plugins 0.73.1 for CVE-YYYY-NNNNN
 ```
 
-Dependabot writes `fix(deps)` by itself for a Python or UI package that ships,
-and `build(deps-dev)` for a development dependency; `.github/dependabot.yml`
-sets this. Renovate writes `chore(deps)` for a plugin pin or a base image even
-when it fixes a vulnerability, so reword that commit on its branch before you
-merge it. An update that ships nothing, such as a workflow action or a
-development dependency, keeps its usual type.
+Dependabot writes the type by itself, as `.github/dependabot.yml` sets it. For
+the UI that is `fix(deps)` for a package that ships and `build(deps-dev)` for a
+development dependency. Every Python update is a `fix`, because Dependabot
+writes the scope `deps-dev` for any package in the `dev` group, even one the
+`api` or `worker` extra ships too. Reword a `fix(deps-dev)` to
+`build(deps-dev)` only if no image installs the package.
+
+Renovate writes `chore(deps)` for a plugin pin or a base image even when it
+fixes a vulnerability, so reword that commit on its branch before you merge it.
+An update that ships nothing, such as a workflow action or a development
+dependency, keeps its usual type.
 
 Dependabot can take an npm package that only a development tool pulls in for
 one that ships, and write `fix(deps)`. If `apps/ui/package-lock.json` marks it

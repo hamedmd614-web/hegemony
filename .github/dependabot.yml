@@ -14,6 +14,9 @@
 # Do not set target-branch: Dependabot then ignores this file for security updates.
 version: 2
 updates:
+  # No prefix-development: Dependabot takes a package that the api or worker extra
+  # and the dev group both name (fastapi, httpx and more) for a development one,
+  # although the images install it, so its fix would release nothing.
   - package-ecosystem: uv
     directory: /
     schedule:
@@ -23,7 +26,6 @@ updates:
       default-days: 7
     commit-message:
       prefix: fix
-      prefix-development: build
       include: scope
 
   - package-ecosystem: npm
