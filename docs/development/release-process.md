@@ -1191,7 +1191,10 @@ them, such as Postgres, Temporal, Caddy, OpenBao and Keycloak:
   the digest from the job summary, not a fresh lookup of the tag: the tag may
   have moved again since, to bytes nobody scanned.
 
-`task security:stack-scan` runs the same scan locally and prints the findings.
+`task security:stack-scan` scans the third-party images locally and prints the
+findings. For the images of a release, run
+`task security:stack-scan -- --release X.Y.Z` with the version GitHub marks
+Latest.
 
 ## CI Runners
 
