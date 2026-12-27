@@ -151,7 +151,7 @@ Contributions are welcome. Please read the project guidelines before opening an 
 - [Developer Certificate of Origin](CONTRIBUTING.md#licensing-and-dco) - sign off every commit (`git commit -s`).
 - Plugin SDKs on PyPI - [`hegemony-step-sdk`](https://pypi.org/project/hegemony-step-sdk/), [`hegemony-inventory-sdk`](https://pypi.org/project/hegemony-inventory-sdk/), [`hegemony-notification-sdk`](https://pypi.org/project/hegemony-notification-sdk/) and [`hegemony-secret-sdk`](https://pypi.org/project/hegemony-secret-sdk/): write a step handler, inventory provider, notification channel or secret backend against these.
 
-Pull requests should target `main` unless a maintainer asks otherwise.
+Pull requests with a fix target `main`; those with a feature target `next`.
 
 ## License
 
