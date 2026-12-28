@@ -169,18 +169,19 @@ gitGraph
   commit id: "feature"
   checkout next
   merge feature/my-change
-  commit id: "candidate" tag: "vX.Y.0-rc.1"
+  commit id: "candidate" tag: "v1.1.0-rc.1"
   checkout main
   branch fix/my-fix
   commit id: "fix"
   checkout main
   merge fix/my-fix
-  commit id: "patch release" tag: "vX.Y.Z"
+  commit id: "patch release" tag: "v1.0.1"
   checkout next
   merge main
+  commit id: "next candidate" tag: "v1.1.0-rc.2"
   checkout main
   merge next
-  commit id: "minor release" tag: "vX.Y.0"
+  commit id: "minor release" tag: "v1.1.0"
 ```
 
 Summary:
@@ -528,8 +529,8 @@ During review:
 
 Contributors usually do not cut releases. Maintainers follow the release process documented in [Release Process](docs/development/release-process.md):
 
-1. Feature work lands in `main`.
-2. Maintainers start the Release workflow on `main` (or on an `N.x` line for a security fix).
+1. Fixes land in `main`, features in `next`. Maintainers promote `next` to `main` when its last candidate is good.
+2. Maintainers start the Release workflow on `main` (on `next` for a candidate, or on an `N.x` line for a security fix).
 3. Semantic release creates the tag, GitHub release, changelog, and container images.
 
 ## Security and secrets

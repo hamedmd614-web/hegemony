@@ -567,7 +567,8 @@ other's commits and tags.
 
 1. **Keep `next` up to `main`.** Open a pull request from `main` into `next`
    and merge it after every release from `main`, and before every candidate,
-   even when you think nothing changed on `main`.
+   even when you think nothing changed on `main`. When `next` already holds
+   every commit of `main`, GitHub has nothing to merge and the step is done.
 2. **Send each change to one branch:** features, and fixes for something only
    `next` has, target `next`. A fix for something a stable release has targets
    `main`, security fixes above all; it can be released from there at any time,
@@ -576,7 +577,11 @@ other's commits and tags.
    each fix merged into `next` plus another run gives the next `N`.
 4. **Promote:** when a candidate is good, open a pull request from `next`
    into `main`, merge it, and run `task release:run` on `main`. It publishes
-   `X.Y.Z` from the same commits.
+   `X.Y.Z` from the same commits. If anything was merged into `next` or `main`
+   after that candidate, repeat steps 1 and 3 first and test the new
+   candidate: the stable release must not hold a change that no candidate had.
+   When the run on `next` finds nothing to release, only changes that release
+   nothing came in, and the last candidate stands.
 5. **Bring `next` up to `main` again.** Merge `main` into `next`, so `next`
    holds the `vX.Y.Z` tag and the release commit. Work on the version after it
    can then start there.
