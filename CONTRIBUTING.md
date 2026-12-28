@@ -159,23 +159,35 @@ Compose tasks accept `SERVICES` to choose a stack's optional overlays (`auth`, `
 
 ## Branching model
 
-Contributors target `main`, the default branch. `N.x` long-term-support branches take security backports only, and maintainers own them.
+Fixes target `main`, the default branch; features and breaking changes target `next`. `N.x` long-term-support branches take security backports only, and maintainers own them.
 
 ```mermaid
 gitGraph
   commit id: "main"
+  branch next
   branch feature/my-change
-  checkout feature/my-change
-  commit id: "work"
-  checkout main
+  commit id: "feature"
+  checkout next
   merge feature/my-change
-  commit id: "release" tag: "vX.Y.Z"
+  commit id: "candidate" tag: "v1.1.0-rc.1"
+  checkout main
+  branch fix/my-fix
+  commit id: "fix"
+  checkout main
+  merge fix/my-fix
+  commit id: "patch release" tag: "v1.0.1"
+  checkout next
+  merge main
+  commit id: "next candidate" tag: "v1.1.0-rc.2"
+  checkout main
+  merge next
+  commit id: "minor release" tag: "v1.1.0"
 ```
 
 Summary:
 
-1. Create feature/fix branches from `main`.
-2. Open pull requests back to `main`.
+1. Branch from `main` for a fix, and from `next` for a feature or a breaking change.
+2. Open the pull request back to the branch you started from. `main` takes no features; see [Branching Model](docs/development/release-process.md#branching-model).
 3. Maintainers start a release by hand; semantic-release picks the version, tags it, and publishes the images.
 
 See [Release Process](docs/development/release-process.md) for the full flow.
@@ -490,7 +502,7 @@ If a new dependency is justified:
 
 Before opening a PR:
 
-1. Branch from `main`.
+1. Branch from `main` for a fix, from `next` for a feature.
 2. Keep the change focused; prefer follow-up issues over sprawling PRs.
 3. Link the issue when one exists.
 4. Use Conventional Commit titles and commits.
@@ -517,8 +529,8 @@ During review:
 
 Contributors usually do not cut releases. Maintainers follow the release process documented in [Release Process](docs/development/release-process.md):
 
-1. Feature work lands in `main`.
-2. Maintainers start the Release workflow on `main` (or on an `N.x` line for a security fix).
+1. Fixes land in `main`, features in `next`. Maintainers promote `next` to `main` when its last candidate is good.
+2. Maintainers start the Release workflow on `main` (on `next` for a candidate, or on an `N.x` line for a security fix).
 3. Semantic release creates the tag, GitHub release, changelog, and container images.
 
 ## Security and secrets

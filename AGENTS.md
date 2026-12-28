@@ -239,7 +239,7 @@ Every commit needs a `Signed-off-by:` trailer under the Developer Certificate of
 
 ### Release Pipeline
 
-1. Features → `main` (via PRs); `N.x` LTS lines take security backports only
+1. Fixes → `main`, features and breaking changes → `next` (via PRs; `next` is promoted to `main` by PR); `N.x` LTS lines take security backports only
 2. Start a release by hand: `task release:run` (or `task release:run -- N.x`) dispatches `release.yml`, which runs:
    - **release gate**: every plugin pin in `.github/plugin-pins.json` must be a released tag (`task release:manifest:check` is the offline form CI runs on every PR); writes `hegemony-release.json`
    - **semantic-release**: tag `vX.Y.Z`, GitHub Release (with `hegemony-release.json` attached), CHANGELOG
