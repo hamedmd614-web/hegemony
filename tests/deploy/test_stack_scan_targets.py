@@ -193,3 +193,38 @@ def test_a_registry_port_stays_in_the_repository(
         "caddy-alpine caddy:2.11-alpine caddy",
         "localhost-5000-team-image localhost:5000/team/image:1.2 localhost:5000/team/image",
     ]
+
+
+def test_every_published_image_is_scanned_at_the_release() -> None:
+    """The images docker-publish releases, each at the version asked for."""
+    rows = targets_module.release_targets(REPO_ROOT, "1.2.3")
+    assert [image.removeprefix(targets_module.OWN_PREFIX) for _, image in rows] == [
+        "api:1.2.3",
+        "egress-nflog:1.2.3",
+        "scheduler:1.2.3",
+        "ui:1.2.3",
+        "worker:1.2.3",
+    ]
+
+
+def test_a_release_keeps_its_images_categories() -> None:
+    """The next release must close the alerts the last one opened."""
+    old, new = (targets_module.release_targets(REPO_ROOT, v) for v in ("1.1.0", "1.2.0"))
+    assert [slug for slug, _ in old] == [slug for slug, _ in new]
+    third_party = {slug for slug, _ in targets_module.targets(REPO_ROOT)}
+    assert third_party.isdisjoint(slug for slug, _ in new)
+
+
+def test_the_release_option_lists_only_own_images(capsys: pytest.CaptureFixture[str]) -> None:
+    assert targets_module.main(["--release", "1.2.3"]) == 0
+    rows = [line.split(" ") for line in capsys.readouterr().out.splitlines()]
+    assert rows
+    for _slug, image, repository in rows:
+        assert image == f"{repository}:1.2.3"
+        assert repository.startswith(targets_module.OWN_PREFIX)
+
+
+@pytest.mark.parametrize("version", ["v1.2.3", "1.2.3-rc.1", "latest", ""])
+def test_only_a_stable_version_is_accepted(version: str) -> None:
+    with pytest.raises(SystemExit):
+        targets_module.main(["--release", version])
