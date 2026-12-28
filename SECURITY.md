@@ -34,9 +34,15 @@ version, so it receives security fixes as normal 1.y releases.
 
 | LTS line | First release | Security fixes until |
 | --- | --- | --- |
-| `1.x` (intended, not yet named) | 1.0.0 | Set when the line is named |
+| `1.x`, from 1.1.0 on (intended, not yet named) | 1.0.0 | Set when the line is named |
 
-Once a newer major version exists, an LTS line receives only security fixes and what it takes to deliver them: the fix for a vulnerability and the minimal changes the fix needs to work, such as a dependency update it requires; repairs that keep the line buildable and releasable, such as replacing a retired base image or build tool; and fixes for regressions that a security fix caused. It receives no new features and no other changes. Each fix is published as a patch release of the line, for example `3.4.1` after `3.4.0`.
+Once a newer major version exists, an LTS line receives only security fixes and what it takes to deliver them: the fix for a vulnerability and the minimal changes the fix needs to work, such as a dependency update it requires; repairs that keep the line buildable and releasable, such as replacing a retired base image, language runtime or build tool; and fixes for regressions that a security fix caused. It receives no new features and no other changes. Each fix is published as a patch release of the line, for example `3.4.1` after `3.4.0`.
+
+The images contain software whose own support can end before the line's does, such as Python and Debian. A patch release of an LTS line may therefore move to a newer Python or Debian version. Its release notes say so, and a plugin you wrote yourself must then work on the newer Python version.
+
+Software you run yourself, such as an external PostgreSQL server, is not covered: keep it on a version that its own project still supports.
+
+`1.x` is planned as an LTS line from 1.1.0 on: 1.0 releases get no fixes of their own, and an upgrade to 1.1 or later brings them.
 
 When a vulnerability affects more than one supported version, the fixes for all of them are prepared before any is released, and the advisory is published once each affected version has its release.
 
