@@ -25,6 +25,44 @@ env:
   NODE_VERSION: "26"
 
 jobs:
+  # A schedule runs on the default branch only. next, where the next version
+  # is built, gets the same weekly checks from a run of its own, so its code
+  # never runs with main's build cache. This job waits for that run and takes
+  # its result: nobody is told when a run a workflow started fails.
+  # It starts after main's image scan: the self-hosted runners share one Docker
+  # daemon, and both runs build the same tags (hegemony-api:test, ...).
+  next-branch:
+    name: Weekly run on next
+    needs: docker-scan
+    if: ${{ !cancelled() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      actions: write # start the run on next and read its result
+    steps:
+      - name: Start the run on next and wait for it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          run="$(gh api "repos/${GH_REPO}/actions/workflows/ci-heavy.yml/dispatches" \
+            -f ref=next -F return_run_details=true --jq '.workflow_run_id // empty')"
+          if [ -z "$run" ]; then
+            echo "::error::GitHub did not name the run it started on next."
+            exit 1
+          fi
+          echo "::notice::Run on next: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${run}"
+          while result="$(gh api "repos/${GH_REPO}/actions/runs/${run}" --jq '"\(.status) \(.conclusion)"')"; do
+            case "$result" in
+              "completed success") exit 0 ;;
+              completed*) echo "::error::The run on next ended with: ${result#completed }"; exit 1 ;;
+            esac
+            sleep 60
+          done
+          echo "::error::Could not read the run on next."
+          exit 1
+
   security:
     name: Security Scanning
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
