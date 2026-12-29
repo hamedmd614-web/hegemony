@@ -710,7 +710,10 @@ An LTS line takes three kinds of change, and nothing else:
 - **The security fix**, and what it needs to work, such as a dependency
   update it requires.
 - **A repair that keeps the line buildable and releasable**, such as a
-  replacement for a retired base image, action or build tool.
+  replacement for a retired base image, action or build tool. This includes
+  moving the images to a newer Python or Debian before theirs stops getting
+  fixes: use a `fix(...)` commit, name the new version in it, and check that
+  the pinned plugin releases support it first.
 - **A fix for a regression that a security fix caused.**
 
 Use `fix(...)` commits for anything that changes what ships, so that the
